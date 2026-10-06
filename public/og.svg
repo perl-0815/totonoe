@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#f8f7f4"/>
+  <g transform="translate(64 51) scale(1.05)"><path d="M15 9h25l11 11v34H15V9Z" fill="#a5503d"/>
+  <path d="M40 9v11h11" fill="#f8f7f4" fill-opacity=".58"/>
+  <path d="M23 28h20M23 36h20M23 44h13" fill="none" stroke="#f8f7f4" stroke-width="4"/></g>
+  <text x="144" y="90" font-family="Hiragino Sans, Hiragino Kaku Gothic ProN, sans-serif" font-size="35" font-weight="600" letter-spacing="3" fill="#292c28">ととのえ</text>
+  <text x="147" y="119" font-family="Helvetica, Arial, sans-serif" font-size="12" letter-spacing="2.4" fill="#71776e">TRANSCRIPT EDITOR</text>
+  <path d="M76 153h1048" stroke="#dcded6" stroke-width="1"/>
+  <text x="75" y="268" font-family="Hiragino Mincho ProN, YuMincho, serif" font-size="59" font-weight="400" fill="#292c28">文字起こしを、</text>
+  <text x="75" y="352" font-family="Hiragino Mincho ProN, YuMincho, serif" font-size="59" font-weight="400" fill="#292c28">読みやすい文章に。</text>
+  <text x="79" y="407" font-family="Hiragino Sans, Hiragino Kaku Gothic ProN, sans-serif" font-size="17" letter-spacing="1.2" fill="#71776e">言葉の意味を、そのままに。</text>
+  <g>
+    <path d="M830 206h257v310H830z" fill="#eeeee7"/>
+    <path d="M811 187h257v310H811z" fill="#fff" stroke="#dcded6" stroke-width="1.5"/>
+    <path d="M835 218h3v23h-3z" fill="#a5503d"/>
+    <path d="M853 223h112" stroke="#292c28" stroke-width="5"/>
+    <path d="M853 251h183" stroke="#dcded6" stroke-width="3"/><path d="M853 266h183" stroke="#dcded6" stroke-width="3"/><path d="M853 281h130" stroke="#dcded6" stroke-width="3"/><path d="M853 311h183" stroke="#dcded6" stroke-width="3"/><path d="M853 326h183" stroke="#dcded6" stroke-width="3"/><path d="M853 341h183" stroke="#dcded6" stroke-width="3"/><path d="M853 356h107" stroke="#dcded6" stroke-width="3"/><path d="M853 386h183" stroke="#dcded6" stroke-width="3"/><path d="M853 401h183" stroke="#dcded6" stroke-width="3"/><path d="M853 416h157" stroke="#dcded6" stroke-width="3"/>
+    <path d="M853 463h182" stroke="#dcded6" stroke-width="1"/>
+    <text x="1036" y="480" text-anchor="end" font-family="Helvetica, Arial, sans-serif" font-size="9" fill="#71776e">01</text>
+  </g>
+  <g font-family="Hiragino Sans, Hiragino Kaku Gothic ProN, sans-serif" font-size="17" fill="#292c28">
+    <text x="78" y="533" font-family="Helvetica, Arial, sans-serif" font-size="11" letter-spacing="1" fill="#a5503d">01</text>
+    <text x="109" y="535">貼り付ける</text>
+    <path d="M216 529h32" stroke="#dcded6"/>
+    <text x="271" y="533" font-family="Helvetica, Arial, sans-serif" font-size="11" letter-spacing="1" fill="#a5503d">02</text>
+    <text x="302" y="535">整える</text>
+    <path d="M375 529h32" stroke="#dcded6"/>
+    <text x="430" y="533" font-family="Helvetica, Arial, sans-serif" font-size="11" letter-spacing="1" fill="#a5503d">03</text>
+    <text x="461" y="535">印刷する</text>
+  </g>
+  <text x="1124" y="584" text-anchor="end" font-family="Helvetica, Arial, sans-serif" font-size="10" letter-spacing="2.1" fill="#71776e">TOTONOE</text>
+</svg>
