@@ -128,3 +128,55 @@ test('pending AI keeps privacy truthful, can be cancelled, and never overwrites 
   await expect(page.getByRole('textbox', { name: '文字起こしの原文' })).toHaveValue('先生：結果を確認します。');
   await expect(page.getByRole('textbox', { name: '整形後の文章。直接編集できます' })).toHaveCount(0);
 });
+
+test('mobile mode picker shows desktop icons, selects every mode and restores focus', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const trigger = page.getByRole('button', { name: /^整え方：/ });
+  const dialog = page.getByRole('dialog', { name: '整え方を選択' });
+  const labels = ['ケバ取り', '読みやすく整文', 'インタビュー', 'フィードバック', '議事録'];
+  for (const label of labels) {
+    await trigger.click();
+    await expect(dialog).toBeVisible();
+    for (const item of labels) {
+      const option = dialog.getByRole('button', { name: item, exact: true });
+      const desktop = page.locator('.mode-tab').filter({ hasText: item });
+      const desktopIcon = await desktop.locator('svg').getAttribute('class');
+      await expect(option.locator('svg').first()).toHaveAttribute('class', desktopIcon!);
+    }
+    await dialog.getByRole('button', { name: label, exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toHaveAccessibleName(`整え方：${label}`);
+    await expect(trigger).toBeFocused();
+    await expect(page.locator('.mode-tab').filter({ hasText: label })).toHaveAttribute('aria-pressed', 'true');
+  }
+  await trigger.click();
+  await expect(dialog.getByRole('button', { name: '議事録', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await page.getByRole('button', { name: '詳細設定' }).click();
+  await page.getByRole('checkbox', { name: 'フィラーを取り除く' }).uncheck();
+  await trigger.click();
+  await dialog.getByRole('button', { name: '議事録', exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: 'フィラーを取り除く' })).not.toBeChecked();
+  await page.getByRole('button', { name: '詳細設定' }).click();
+  await page.getByRole('button', { name: 'ダークテーマに切り替え' }).click();
+  await page.setViewportSize({ width: 320, height: 568 });
+  await trigger.click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await dialog.getByRole('button', { name: 'インタビュー', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(trigger).toHaveAccessibleName('整え方：インタビュー');
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await expect(trigger).toBeHidden();
+  await expect(page.getByRole('button', { name: 'インタビュー', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('extended fillers are removed locally while quoted expressions and meanings stay intact', async ({ page }) => {
+  await page.goto('/');
+  const source = '先生：\nあー、ええと、あのー、多分この結果は大事かなと思います。\n「アー、」という声と、あーだこうだという表現は残します。';
+  await page.getByRole('textbox', { name: '文字起こしの原文' }).fill(source);
+  await page.getByRole('button', { name: '文章を整える', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: '整形後の文章。直接編集できます' })).toHaveValue('先生：\n多分この結果は大事かなと思います。\n「アー、」という声と、あーだこうだという表現は残します。');
+});

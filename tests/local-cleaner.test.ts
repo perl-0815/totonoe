@@ -27,6 +27,83 @@ test('only delimited hesitation tokens are removed; hedges and ambiguous phrases
   assert.equal(run('すごい！うーん。えー？', { removeFillers: true }), 'すごい！うーん。えー？');
 });
 
+test('hesitation variants work at boundaries with Japanese and Latin commas', () => {
+  const fillers = [
+    'あー', 'あ〜', 'あ～', 'アー', 'ア〜',
+    'えっと', 'えーと', 'ええと', 'えーっと', 'ええっと', 'えぇと', 'え〜っと',
+    'エット', 'エート', 'エエト', 'エーット', 'エエット', 'エェト',
+    'えー', 'エー', 'あの', 'あのー', 'あの〜', 'アノ', 'アノー',
+    'そのー', 'その〜', 'ソノー', 'まあ', 'まあー', 'まぁ', 'まー', 'マア', 'マァ', 'マー',
+    'うーん', 'ウーン', 'んーと', 'ンート', 'うーんと', 'ウーント', 'う〜んと',
+  ];
+  const boundaries = ['', '　', '\t ', '先の発言。', '先の発言、', '参加者：　', '\r\n　'];
+  for (const filler of fillers) {
+    for (const boundary of boundaries) {
+      for (const comma of ['、', ',', '，']) {
+        const source = `${boundary}${filler}${comma}　多分、この方法かなと思います。`;
+        assert.equal(run(source, { removeFillers: true }), `${boundary}多分、この方法かなと思います。`, source);
+      }
+    }
+  }
+});
+
+test('mixed filler chains preserve indentation, meaningful words, and turn boundaries', () => {
+  const source = '　あー、　ええと ,\tそのー， んーと、あの先生の方法かな。\r\n参加者：　アー，エーット、はい、うーんと、使ってる。';
+  assert.equal(run(source, { removeFillers: true }), '　あの先生の方法かな。\r\n参加者：　はい、使ってる。');
+  assert.equal(run('あー、ええと、', { removeFillers: true }), '');
+  assert.equal(run('あー、\n\nそのー、方法です。', { removeFillers: true }), '\n\n方法です。');
+});
+
+test('agreement, emphasis, demonstratives and incomplete boundaries remain intact', () => {
+  const source = [
+    'ああ、ええ、うん、はい、なるほど、そうですね、ちょっと、なんか、多分。',
+    'アア、エエ、ウン、ハイ、ナルホド、ソウデスネ。',
+    'あーだこうだ、その方法、あの先生、まあまあ、うんと、努力しました。',
+    'その、方法です。あのー先生は来ます。あーと思いました。えと、干支の話です。',
+    'メニューあー、選択肢えーと、名前アー、記号んーと。',
+    'あー。あー！あー？ええと…そのー。んーと\nうーんと',
+    '声を伸ばす：あーーーーー。えーーーーーと！',
+  ].join('\n');
+  assert.equal(run(source, { removeFillers: true }), source);
+});
+
+test('new fillers respect the off switch and preserve-original priorities', () => {
+  const source = '　あー、ええと、使ってるかな。' + '重要じゃないかもしれない。'.repeat(30);
+  for (const mode of ['clean', 'readable', 'interview', 'feedback', 'meeting'] as const) {
+    assert.equal(run(source, {}, mode), source);
+    assert.equal(run(source, { preserveOriginal: true }, mode), source);
+    assert.equal(run(source, { ...all, preserveOriginal: true }, mode), source.replace('あー、ええと、', ''));
+  }
+  const fillerOnly = 'あー、ええと、そのー、んーと、残します。';
+  assert.equal(run(fillerOnly, { ...all, removeFillers: false }), fillerOnly);
+});
+
+test('expanded fillers never edit quotations, code, URL paths or numeric literals', () => {
+  const literals = '「あー、ええと、」『そのー、んーと、』“アー、”"あ〜、"`うーんと、`\n```\nあのー、あー、\n```\nhttps://example.com/あー、/ええと，?n=1,000.50\n09:30 1,000.50 -3.14 ３，０００ 2026/10/06';
+  const source = `あー、${literals}\nうーんと、資料です。`;
+  assert.equal(run(source, { removeFillers: true }), `${literals}\n資料です。`);
+  assert.equal(run('「あー、' + 'あー、'.repeat(5000), { removeFillers: true }), '「あー、' + 'あー、'.repeat(5000));
+});
+
+test('long vowels retain previous recognition without an arbitrary length cutoff', () => {
+  const source = 'えーーーーー、えーーーーーっと、あーーーーー、ええええええっと、その〜〜〜〜〜、内容です。';
+  assert.equal(run(source, { removeFillers: true }), '内容です。');
+});
+
+test('filler chains and long candidates with or without delimiters stay efficient at 100,000 characters', { timeout: 1000 }, () => {
+  const chain = 'あー、'.repeat(33_333) + '終';
+  assert.equal(chain.length, 100_000);
+  assert.equal(run(chain, { removeFillers: true }), '終');
+  const longFiller = 'あ' + 'ー'.repeat(99_998) + '、';
+  assert.equal(run(longFiller, { removeFillers: true }), '');
+  for (const [start, end] of [['あ', ''], ['え', 'っと'], ['え', ''], ['う', 'んと'], ['その', '']]) {
+    const noDelimiter = start + 'ー'.repeat(100_000 - start.length - end.length) + end;
+    assert.equal(run(noDelimiter, { removeFillers: true }), noDelimiter);
+  }
+  const whitespace = '　'.repeat(99_996) + 'あー、終';
+  assert.equal(run(whitespace, { removeFillers: true }), '　'.repeat(99_996) + '終');
+});
+
 test('quoted language, code and URLs are never rewritten', () => {
   const source = '「あの、使ってる。『重要じゃない』」と発言。\n“えっと、見てる”\n"えっと、乗ってる"\n```\n参加者: えっと、使ってる\n```\nhttps://example.com/使ってる?q=1,000.5';
   assert.equal(run(source, all), source);

@@ -1,16 +1,16 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { AlignLeft, ArrowDownToLine, ArrowRight, Check, ChevronDown, ChevronRight, Clipboard, Copy, FileText, HelpCircle, Leaf, LoaderCircle, LockKeyhole, MessageSquare, Moon, PenLine, Printer, RotateCcw, Settings2, ShieldCheck, SlidersHorizontal, Sun, Users, X } from 'lucide-react';
+import { AlignLeft, ArrowDownToLine, ArrowRight, Check, ChevronDown, ChevronRight, Clipboard, Copy, FileText, HelpCircle, LoaderCircle, LockKeyhole, Moon, PenLine, Printer, RotateCcw, Settings2, ShieldCheck, SlidersHorizontal, Sun, X } from 'lucide-react';
 import type { AICredentials, CleanEvent, CleaningMode } from '@/lib/types';
 import { MAX_CHARACTERS, MODES, OPTION_LABELS, SAMPLE_TEXT, optionsForMode } from '@/lib/editor';
 import { cleanLocally } from '@/lib/local-cleaner';
 import { transcriptToMarkdown } from '@/lib/print';
 import { Modal } from './modal';
+import { MobileModePicker, MODE_ICONS } from './mode-picker';
 import { DiffView } from './diff-view';
 import { PrintPreview } from './print-preview';
 
-const MODE_ICONS = [Leaf, AlignLeft, MessageSquare, PenLine, Users];
 const formatNumber = (n: number) => n.toLocaleString('ja-JP');
 type ConfirmAction = 'sample' | 'clear' | 'replace';
 
@@ -138,8 +138,8 @@ export function TranscriptEditor() {
         <div className="intro"><div><p className="eyebrow"><span/>ことばを、そのままに。</p><h1><span>文字起こしを、</span><span>読みやすい文章に。</span></h1></div><ol className="steps" aria-label="操作の流れ"><li className={!hasResult ? 'current' : ''}><span>01</span>貼り付ける</li><ChevronRight size={13} aria-hidden="true"/><li className={hasResult && !preview ? 'current' : ''}><span>02</span>整える</li><ChevronRight size={13} aria-hidden="true"/><li><span>03</span>印刷する</li></ol></div>
 
         <section className="mode-section" aria-label="整形モード">
-          <div className="mode-label">整え方</div><label className="mobile-mode-select"><span>整え方</span><select aria-label="整形モード" value={mode} disabled={busy} onChange={event => changeMode(event.target.value as CleaningMode)}>{MODES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
-          <div className="mode-tabs" role="group" aria-label="整形モードを選択">{MODES.map((item, index) => { const Icon = MODE_ICONS[index]; return <button key={item.id} className={`mode-tab ${mode === item.id ? 'active' : ''}`} aria-pressed={mode === item.id} disabled={busy} onClick={() => changeMode(item.id)}><Icon size={16} /><span>{item.label}</span></button>; })}</div>
+          <div className="mode-label">整え方</div><MobileModePicker value={mode} disabled={busy} onChange={changeMode} />
+          <div className="mode-tabs" role="group" aria-label="整形モードを選択">{MODES.map(item => { const Icon = MODE_ICONS[item.id]; return <button key={item.id} className={`mode-tab ${mode === item.id ? 'active' : ''}`} aria-pressed={mode === item.id} disabled={busy} onClick={() => changeMode(item.id)}><Icon size={16} aria-hidden="true" /><span>{item.label}</span></button>; })}</div>
           <button className={`text-button advanced-toggle ${advanced ? 'active' : ''}`} aria-expanded={advanced} aria-controls="advanced-settings" onClick={() => setAdvanced(!advanced)}><SlidersHorizontal size={15}/><span>詳細設定</span><ChevronDown size={14} className={advanced ? 'rotate' : ''}/></button>
         </section>
         <div className="mode-note"><span>{selectedMode.description}</span><span className="engine-badge"><span className={displayedEngine === 'local' ? 'local-dot' : 'ai-dot'}/>{displayedEngine === 'local' ? 'ローカル処理' : 'AI整文'}</span></div>

@@ -68,11 +68,27 @@ function protectLiterals(text: string): { text: string; restore: (value: string)
 }
 
 function removeFillers(text: string): string {
-  // Require an explicit comma after the token. "あの先生", "まあまあ", and
-  // hedges such as "多分" or "そうですね" are meaningful and remain intact.
+  // An explicit comma and a preceding sentence/speaker boundary are required.
+  // Do not broaden these to bare agreement words ("ああ", "ええ", "うん")
+  // or demonstratives ("その"). Kana alternatives change only recognition, not
+  // the source text. Vowel runs never contain whitespace or the comma delimiter;
+  // their length does not change whether a hesitation is recognized.
+  const hesitation = [
+    '[あア][ー〜～]+',
+    '[えエ](?:[えエぇェー〜～]+[っッ]?|[っッ])[とト]',
+    '[えエ][ー〜～]+',
+    '[あア][のノ][ー〜～]*',
+    '[そソ][のノ][ー〜～]+',
+    '[まマ](?:[あアぁァ][ー〜～]*|[ー〜～]+)',
+    '[うウ][ー〜～]+[んン](?:[ー〜～]*[とト])?',
+    '[んン][ー〜～]+[とト]',
+  ].join('|');
+  // Preserve indentation before a chain, while removing spaces belonging to
+  // removed fillers. A token always ends at a comma, so repetitions cannot
+  // backtrack across token boundaries or consume meaningful following words.
   return text.replace(
-    /(^|[\n。！？!?、,，:：;；][ \t]*)(?:(?:え[ー〜～]*っと|え[ー〜～]+|あの|まあ|う[ー〜～]+ん)[ \t]*[、,，][ \t]*)+/gu,
-    '$1',
+    new RegExp(`(^|[\\r\\n。！？!?、,，:：;；])([ \\t\\u3000]*)(?:(?:${hesitation})[ \\t\\u3000]*[、,，][ \\t\\u3000]*)+`, 'gu'),
+    '$1$2',
   );
 }
 
