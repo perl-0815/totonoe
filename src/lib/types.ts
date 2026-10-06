@@ -16,7 +16,9 @@ export type CleanEvent =
   | { type: 'complete'; text: string; chunks: number; provider: string }
   | { type: 'error'; message: string };
 export type ProviderStatus = { configured: boolean; provider: string; model: string };
+export type PrintFont = 'mincho' | 'gothic' | 'maru';
 export type PrintSettings = {
   title: string; date: string; showDate: boolean; margin: number; fontSize: number;
+  fontFamily: PrintFont;
   lineHeight: number; pageNumbers: boolean; showSpeakers: boolean; speakerSpacing: number;
 };

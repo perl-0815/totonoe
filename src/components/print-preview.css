@@ -38,21 +38,22 @@
 .print-save-note + .print-save-note { margin-top: 10px; }
 .print-pages-scroll { overflow: auto; background: var(--bg); min-width: 0; padding: 0 0 40px; }
 .print-page-status { position: relative; padding: 21px 18px 20px; text-align: center; color: var(--muted); font-size: 11px; letter-spacing: .04em; }
+.print-layout-retry { display: block; margin: 10px auto 0; padding: 8px 12px; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 6px; font: inherit; cursor: pointer; }
 .print-pages { display: flex; flex-direction: column; align-items: center; gap: 24px; }
 .print-pages[aria-busy="true"] { opacity: .55; }
 .print-sheet-wrap { width: var(--print-sheet-width); height: var(--print-sheet-height); flex: 0 0 auto; }
 .print-page { position: relative; width: 210mm; height: 297mm; padding: var(--print-margin); background: #fff; color: #222; box-sizing: border-box; box-shadow: 0 2px 12px #00000012, 0 0 0 1px #00000006; transform: scale(var(--print-scale)); transform-origin: top left; }
-.print-page-content { height: calc(297mm - var(--print-margin) * 2 - var(--print-footer-space)); font-family: 'Hiragino Mincho ProN', 'Yu Mincho', YuMincho, 'Noto Serif JP', serif; font-size: var(--print-font-size); font-weight: 400; line-height: var(--print-line-height); overflow-wrap: anywhere; line-break: strict; }
+.print-page-content { height: calc(297mm - var(--print-margin) * 2 - var(--print-footer-space)); font-family: var(--print-font-family); font-size: var(--print-font-size); font-weight: 400; line-height: var(--print-line-height); overflow-wrap: anywhere; line-break: strict; }
 .print-document-heading { padding: 0 0 9mm; }
-.print-document-heading h1 { font-family: 'Hiragino Mincho ProN', 'Yu Mincho', YuMincho, 'Noto Serif JP', serif; font-size: 21pt; line-height: 1.5; margin: 0; font-weight: 600; letter-spacing: .02em; overflow-wrap: anywhere; }
-.print-document-heading > p { margin: 3mm 0 0; font-family: sans-serif; font-size: 9pt; color: #666; line-height: 1.5; }
+.print-document-heading h1 { font-family: var(--print-font-family); font-size: 21pt; line-height: 1.5; margin: 0; font-weight: 700; letter-spacing: .02em; overflow-wrap: anywhere; }
+.print-document-heading > p { margin: 3mm 0 0; font-family: var(--print-font-family); font-size: 9pt; color: #666; line-height: 1.5; }
 .print-fragment { padding-top: 3mm; }
 .print-fragment[data-block="true"] { padding-top: var(--print-speaker-gap); }
 .print-fragment[data-first="true"] { padding-top: 0; }
-.print-fragment h2 { font-family: 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif; font-size: .86em; font-weight: 600; line-height: 1.6; margin: 0; padding: 0 0 1.7mm; color: #292c28; }
+.print-fragment h2 { font-family: var(--print-font-family); font-size: .86em; font-weight: 700; line-height: 1.6; margin: 0; padding: 0 0 1.7mm; color: #292c28; }
 .print-fragment p { font: inherit; line-height: inherit; margin: 0; white-space: pre-wrap; }
 .print-fragment [hidden] { display: none; }
-.print-page-number { position: absolute; bottom: calc(var(--print-margin) * .5); left: var(--print-margin); right: var(--print-margin); text-align: center; color: #777; font-family: sans-serif; font-size: 8pt; line-height: 1.4; }
+.print-page-number { position: absolute; bottom: calc(var(--print-margin) * .5); left: var(--print-margin); right: var(--print-margin); text-align: center; color: #777; font-family: var(--print-font-family); font-size: 8pt; line-height: 1.4; }
 .print-measure { position: fixed; left: -10000px; top: 0; visibility: hidden; pointer-events: none; transform: none; box-shadow: none; }
 .print-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 
@@ -90,4 +91,9 @@
   .print-sheet-wrap { width: 210mm !important; height: 297mm !important; margin: 0 !important; padding: 0 !important; break-inside: avoid; break-after: page; }
   .print-sheet-wrap:last-child { break-after: auto; }
   .print-page { transform: none !important; width: 210mm !important; height: 297mm !important; margin: 0 !important; border: 0 !important; box-shadow: none !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  /* Browser print shortcuts can bypass the disabled application buttons. */
+  .print-pages[aria-busy="true"] { display: none !important; }
+  .print-pages-scroll:has(.print-pages[aria-busy="true"]) .print-page-status { display: block !important; margin: 20mm; padding: 0; color: #222; font-size: 12pt; text-align: left; }
+  .print-pages-scroll:has(.print-pages[aria-busy="true"]) .print-page-status::after { content: '印刷画面を閉じ、プレビューの準備が完了してから、もう一度印刷してください。'; display: block; margin-top: 8mm; }
+  .print-layout-retry { display: none !important; }
 }

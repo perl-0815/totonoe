@@ -1,0 +1,79 @@
+{
+  "repository": "https://github.com/google/fonts",
+  "commit": "7085eb89a950e85db5b166b7a58d414544b4140c",
+  "source_base_url": "https://raw.githubusercontent.com/google/fonts/7085eb89a950e85db5b166b7a58d414544b4140c/ofl/",
+  "conversion": "fontTools 4.60.2 / Brotli 1.2.0; WOFF2 compression only, no subsetting or weight instancing",
+  "fonts": [
+    {
+      "family_directory": "notoserifjp",
+      "upstream_file": "NotoSerifJP[wght].ttf",
+      "file": "noto-serif-jp-variable.woff2",
+      "source_url": "https://raw.githubusercontent.com/google/fonts/7085eb89a950e85db5b166b7a58d414544b4140c/ofl/notoserifjp/NotoSerifJP%5Bwght%5D.ttf",
+      "source_sha256": "2fd527ba12b6a44ec30d796d633360da0aeba6c5d4af1304ce12bb4dc15a7dfc",
+      "sha256": "075dddc7c1db881edb70818c6c1131085009f74086616fddb4ca805cc6b52888",
+      "bytes": 5965452,
+      "glyphs": 17923,
+      "unicode_codepoints": 16726,
+      "family": "Noto Serif JP ExtraLight",
+      "weight": 200,
+      "axes": {
+        "wght": [
+          200.0,
+          900.0
+        ]
+      },
+      "sample_missing": ""
+    },
+    {
+      "family_directory": "notosansjp",
+      "upstream_file": "NotoSansJP[wght].ttf",
+      "file": "noto-sans-jp-variable.woff2",
+      "source_url": "https://raw.githubusercontent.com/google/fonts/7085eb89a950e85db5b166b7a58d414544b4140c/ofl/notosansjp/NotoSansJP%5Bwght%5D.ttf",
+      "source_sha256": "c2f3b4d463500a2ddcd3849cded1fceeb9fd6d1c32e6cbecd568453ba50fc68f",
+      "sha256": "6fd94964d1990baa2a392cea7a036683d2b80b9dfd590cb3918e8dab98d8e188",
+      "bytes": 4350080,
+      "glyphs": 17936,
+      "unicode_codepoints": 16732,
+      "family": "Noto Sans JP Thin",
+      "weight": 100,
+      "axes": {
+        "wght": [
+          100.0,
+          900.0
+        ]
+      },
+      "sample_missing": ""
+    },
+    {
+      "family_directory": "zenmarugothic",
+      "upstream_file": "ZenMaruGothic-Regular.ttf",
+      "file": "zen-maru-gothic-regular.woff2",
+      "source_url": "https://raw.githubusercontent.com/google/fonts/7085eb89a950e85db5b166b7a58d414544b4140c/ofl/zenmarugothic/ZenMaruGothic-Regular.ttf",
+      "source_sha256": "a0c0b53543e0993ae2225e629c833f3d51495ad31720694ff112ce4ce11111ef",
+      "sha256": "95167bc9df5e1ca84de83d800f9704382eb1041f3122ee0e76ddc06fc0b07007",
+      "bytes": 1558372,
+      "glyphs": 7864,
+      "unicode_codepoints": 7812,
+      "family": "Zen Maru Gothic",
+      "weight": 400,
+      "axes": {},
+      "sample_missing": ""
+    },
+    {
+      "family_directory": "zenmarugothic",
+      "upstream_file": "ZenMaruGothic-Bold.ttf",
+      "file": "zen-maru-gothic-bold.woff2",
+      "source_url": "https://raw.githubusercontent.com/google/fonts/7085eb89a950e85db5b166b7a58d414544b4140c/ofl/zenmarugothic/ZenMaruGothic-Bold.ttf",
+      "source_sha256": "fe24426b9c8b5523a0146a8235c8674eccf0493af354a53ec895c3596d9eb745",
+      "sha256": "06fadd2485bb6403fe5d85de35863824e71d47cc2afed1f4cc526434835eb489",
+      "bytes": 1616536,
+      "glyphs": 7864,
+      "unicode_codepoints": 7812,
+      "family": "Zen Maru Gothic",
+      "weight": 700,
+      "axes": {},
+      "sample_missing": ""
+    }
+  ],
+  "total_font_bytes": 13490440
+}

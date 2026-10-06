@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, FileDown, Printer, Settings2, X } from 'lucide-react';
-import type { PrintSettings } from '@/lib/types';
+import type { PrintFont, PrintSettings } from '@/lib/types';
 import { preferredSplit, transcriptFragments, type PrintFragment } from '@/lib/print';
+import { loadPrintFont, PRINT_FONTS } from '@/lib/print-fonts';
 import './print-preview.css';
 
 type PrintPage = { fragments: PrintFragment[] };
@@ -39,17 +40,21 @@ export function PrintPreview({ text, onClose }: { text: string; onClose: () => v
   const measureFragmentRef = useRef<HTMLElement>(null);
   const [settings, setSettings] = useState<PrintSettings>(() => ({
     title: '文字起こし', date: localDate(), showDate: false, margin: 20, fontSize: 11,
+    fontFamily: 'mincho',
     lineHeight: 1.8, pageNumbers: true, showSpeakers: true, speakerSpacing: 6,
   }));
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [scale, setScale] = useState(0.8);
   const [pagination, setPagination] = useState<{ key: string; pages: PrintPage[] }>();
   const [layoutError, setLayoutError] = useState('');
+  const [fontRetry, setFontRetry] = useState(0);
+  const font = PRINT_FONTS.find(item => item.id === settings.fontFamily)!;
   const fragments = useMemo(() => transcriptFragments(text, settings.showSpeakers), [text, settings.showSpeakers]);
-  const layoutKey = JSON.stringify([text, settings]);
+  const layoutKey = JSON.stringify([text, settings, fontRetry]);
   const ready = pagination?.key === layoutKey && !layoutError;
   const pages = pagination?.pages ?? [];
   const pageStyle = {
+    '--print-font-family': `"${font.family}", ${font.fallback}`,
     '--print-margin': `${settings.margin}mm`, '--print-font-size': `${settings.fontSize}pt`,
     '--print-line-height': settings.lineHeight, '--print-speaker-gap': `${settings.speakerSpacing}mm`,
     '--print-footer-space': settings.pageNumbers ? '8mm' : '0mm',
@@ -58,6 +63,7 @@ export function PrintPreview({ text, onClose }: { text: string; onClose: () => v
   } as CSSProperties;
 
   function update<K extends keyof PrintSettings>(key: K, value: PrintSettings[K]) {
+    setLayoutError('');
     setSettings((previous) => ({ ...previous, [key]: value }));
   }
 
@@ -89,7 +95,7 @@ export function PrintPreview({ text, onClose }: { text: string; onClose: () => v
   useEffect(() => {
     let cancelled = false;
     let frame = 0;
-    void document.fonts.ready.then(() => {
+    void loadPrintFont(font).then(() => {
       if (cancelled) return;
       frame = requestAnimationFrame(() => {
         if (cancelled) return;
@@ -168,9 +174,11 @@ export function PrintPreview({ text, onClose }: { text: string; onClose: () => v
           setLayoutError(error instanceof Error ? error.message : '印刷レイアウトを作成できませんでした。');
         }
       });
+    }).catch(() => {
+      if (!cancelled) setLayoutError('フォントを読み込めませんでした。別の書体を選ぶか、もう一度お試しください。');
     });
     return () => { cancelled = true; cancelAnimationFrame(frame); };
-  }, [fragments, layoutKey]);
+  }, [fragments, layoutKey, font, fontRetry]);
 
   async function print() {
     if (!ready) return;
@@ -198,6 +206,7 @@ export function PrintPreview({ text, onClose }: { text: string; onClose: () => v
             {settings.showDate && <label className="print-field"><span className="print-visually-hidden">印刷する日付</span><input type="date" value={settings.date} onChange={(event) => update('date', event.target.value)} /></label>}
             <div className="print-settings-divider" />
             <label className="print-field"><span>余白</span><select aria-label="余白" value={settings.margin} onChange={(event) => update('margin', Number(event.target.value))}><option value={15}>狭め · 15 mm</option><option value={20}>標準 · 20 mm</option><option value={25}>広め · 25 mm</option></select></label>
+            <label className="print-field"><span>フォント</span><select aria-label="フォント" value={settings.fontFamily} onChange={(event) => update('fontFamily', event.target.value as PrintFont)}>{PRINT_FONTS.map(item => <option key={item.id} value={item.id}>{item.label}{item.id === 'mincho' ? ' · 標準' : ''}</option>)}</select></label>
             <label className="print-field"><span>文字サイズ</span><select aria-label="文字サイズ" value={settings.fontSize} onChange={(event) => update('fontSize', Number(event.target.value))}>{[10, 11, 12, 13, 14].map((size) => <option key={size} value={size}>{size} pt{size === 11 ? ' · 標準' : ''}</option>)}</select></label>
             <label className="print-field"><span>行間</span><select aria-label="行間" value={settings.lineHeight} onChange={(event) => update('lineHeight', Number(event.target.value))}><option value={1.5}>1.5 · コンパクト</option><option value={1.8}>1.8 · 標準</option><option value={2.1}>2.1 · ゆったり</option></select></label>
             <label className="print-check"><input type="checkbox" checked={settings.pageNumbers} onChange={(event) => update('pageNumbers', event.target.checked)} /><span>ページ番号を表示</span></label>
@@ -210,7 +219,7 @@ export function PrintPreview({ text, onClose }: { text: string; onClose: () => v
         <p className="print-save-note">用紙はA4、倍率は100%。ブラウザのヘッダーとフッターはオフにしてください。</p>
       </aside>
       <div className="print-pages-scroll" ref={scrollRef}>
-        <div className="print-page-status" role="status" aria-live="polite">{layoutError || (ready ? `${pages.length}ページ · A4 / 210 × 297 mm` : '用紙に合わせて配置しています…')}</div>
+        <div className="print-page-status" role="status" aria-live="polite">{layoutError || (ready ? `${pages.length}ページ · A4 / 210 × 297 mm` : 'フォントを読み込み、用紙に合わせて配置しています…')}{layoutError && <button type="button" className="print-layout-retry" onClick={() => { setLayoutError(''); setFontRetry(value => value + 1); }}>もう一度読み込む</button>}</div>
         <div className="print-pages" aria-busy={!ready}>
           {pages.map((page, index) => <div key={index} className="print-sheet-wrap">
             <article className="print-page" aria-label={`${index + 1}ページ`}>
