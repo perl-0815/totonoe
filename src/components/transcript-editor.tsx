@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { AlignLeft, ArrowDownToLine, ArrowRight, Check, ChevronDown, ChevronRight, Clipboard, Copy, FileText, HelpCircle, LoaderCircle, LockKeyhole, Moon, PenLine, Printer, RotateCcw, Settings2, ShieldCheck, SlidersHorizontal, Sun, X } from 'lucide-react';
+import { AlignLeft, ArrowDownToLine, ArrowRight, Check, ChevronDown, ChevronRight, Clipboard, Copy, FileText, HelpCircle, LoaderCircle, LockKeyhole, Moon, PenLine, Printer, Replace, RotateCcw, Settings2, ShieldCheck, SlidersHorizontal, Sun, X } from 'lucide-react';
 import type { AICredentials, CleanEvent, CleaningMode } from '@/lib/types';
 import { MAX_CHARACTERS, MODES, OPTION_LABELS, SAMPLE_TEXT, optionsForMode } from '@/lib/editor';
 import { cleanLocally } from '@/lib/local-cleaner';
@@ -10,9 +10,12 @@ import { Modal } from './modal';
 import { MobileModePicker, MODE_ICONS } from './mode-picker';
 import { DiffView } from './diff-view';
 import { PrintPreview } from './print-preview';
+import { SpeakerReplace } from './speaker-replace';
+import { replaceSpeakers } from '@/lib/speakers';
 
 const formatNumber = (n: number) => n.toLocaleString('ja-JP');
 type ConfirmAction = 'sample' | 'clear' | 'replace';
+type SpeakerUndo = { source: string; result: string; sourceSnapshot: string; generatedResult: string };
 
 export function TranscriptEditor() {
   const [source, setSource] = useState('');
@@ -29,6 +32,8 @@ export function TranscriptEditor() {
   const [dark, setDark] = useState(false);
   const [settings, setSettings] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [speakerReplace, setSpeakerReplace] = useState(false);
+  const [speakerUndo, setSpeakerUndo] = useState<SpeakerUndo | null>(null);
   const [engine, setEngine] = useState<'local' | 'ai'>('local');
   const [credentials, setCredentials] = useState<AICredentials>({ provider: 'openai', apiKey: '' });
   const [busy, setBusy] = useState(false);
@@ -40,6 +45,7 @@ export function TranscriptEditor() {
   const [copyMenu, setCopyMenu] = useState(false);
   const sourceRef = useRef<HTMLTextAreaElement>(null);
   const resultRef = useRef<HTMLTextAreaElement>(null);
+  const speakerReplaceRef = useRef<HTMLButtonElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const runningRef = useRef(false);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -65,10 +71,11 @@ export function TranscriptEditor() {
   }
   function changeMode(value: CleaningMode) { setMode(value); setOptions(optionsForMode(value)); }
   function toggleTheme() { setDark(!dark); document.documentElement.dataset.theme = dark ? 'light' : 'dark'; }
-  function applySample() { setSource(SAMPLE_TEXT); setTab('source'); setError(''); setConfirm(null); sourceRef.current?.focus(); }
-  function clearSource() { setSource(''); setError(''); setConfirm(null); sourceRef.current?.focus(); }
+  function applySample() { setSource(SAMPLE_TEXT); setSpeakerUndo(null); setTab('source'); setError(''); setConfirm(null); sourceRef.current?.focus(); }
+  function clearSource() { setSource(''); setSpeakerUndo(null); setError(''); setConfirm(null); sourceRef.current?.focus(); }
   function complete(text: string, input: string, usedEngine: 'local' | 'ai') {
     setHasResult(true); setResult(text); setGeneratedResult(text); setSourceSnapshot(input); setResultEngine(usedEngine);
+    setSpeakerUndo(null);
     setShowDiff(false); setTab('result'); announce('文章を整えました。結果はそのまま編集できます。');
   }
   async function clean() {
@@ -127,6 +134,35 @@ export function TranscriptEditor() {
     catch { setShowDiff(false); setTab('result'); resultRef.current?.focus(); resultRef.current?.select(); setError('クリップボードにアクセスできません。結果を選択し、コピーしてください。'); }
   }
 
+  function applySpeakerNames(replacements: ReadonlyMap<string, string>): string | null {
+    if (runningRef.current) return '文章を整えたあとに、もう一度お試しください。';
+    try {
+      const nextSource = replaceSpeakers(source, replacements);
+      const nextResult = replaceSpeakers(result, replacements);
+      if (nextSource.text.length > MAX_CHARACTERS || nextResult.text.length > MAX_CHARACTERS) return '置換後の文章が10万文字を超えます。名前を短くするか、文章を分けてください。';
+      const nextSnapshot = replaceSpeakers(sourceSnapshot, replacements);
+      const nextGenerated = replaceSpeakers(generatedResult, replacements);
+      if (!nextSource.count && !nextResult.count) return '変更する話者名がありません。';
+      setSpeakerUndo({ source, result, sourceSnapshot, generatedResult });
+      setSource(nextSource.text); setResult(nextResult.text);
+      // Rename the comparison baselines too, preserving any prior manual edits
+      // and any source edits made since the last cleaning operation.
+      setSourceSnapshot(nextSnapshot.text); setGeneratedResult(nextGenerated.text);
+      setSpeakerReplace(false); setError('');
+      announce(`話者名を${formatNumber(nextSource.count + nextResult.count)}箇所置き換えました。`);
+      return null;
+    } catch (err) {
+      return err instanceof Error ? err.message : '話者名を置き換えられませんでした。';
+    }
+  }
+  function undoSpeakerNames() {
+    if (!speakerUndo || runningRef.current) return;
+    setSource(speakerUndo.source); setResult(speakerUndo.result);
+    setSourceSnapshot(speakerUndo.sourceSnapshot); setGeneratedResult(speakerUndo.generatedResult);
+    setSpeakerUndo(null); announce('話者名の置換を元に戻しました。');
+    speakerReplaceRef.current?.focus();
+  }
+
   return <>
     <div className="app-shell">
       <header className="app-header">
@@ -152,17 +188,21 @@ export function TranscriptEditor() {
           setTab(next); document.getElementById(`${next}-tab`)?.focus();
         }}><button id="source-tab" role="tab" tabIndex={tab === 'source' ? 0 : -1} aria-selected={tab === 'source'} aria-controls="source-panel" onClick={() => setTab('source')} className={tab === 'source' ? 'active' : ''}>原文 <span>{formatNumber(source.length)}</span></button><button id="result-tab" role="tab" tabIndex={tab === 'result' ? 0 : -1} aria-selected={tab === 'result'} aria-controls="result-panel" onClick={() => setTab('result')} className={tab === 'result' ? 'active' : ''}>整形後{hasResult && <span className="result-dot"/>}</button></div>
 
+        <div className="workspace-tools">
+          {speakerUndo && <button className="text-button speaker-undo" disabled={busy} onClick={undoSpeakerNames}><RotateCcw size={14} aria-hidden="true"/>置換を元に戻す</button>}
+          <button ref={speakerReplaceRef} className="text-button" disabled={busy || !hasContent} onClick={() => setSpeakerReplace(true)}><Replace size={15} aria-hidden="true"/>話者名を置換</button>
+        </div>
         <section className="workspace" aria-label="原文と整形結果">
           <div id="source-panel" role="tabpanel" aria-labelledby="source-tab" className={`editor-panel source-panel ${tab !== 'source' ? 'mobile-hidden' : ''}`}>
             <div className="panel-heading"><h2><span className="panel-number">01</span>原文</h2><div className="panel-heading-actions"><button className="text-button sample-button" disabled={busy} onClick={() => source.trim() && source !== SAMPLE_TEXT ? setConfirm('sample') : applySample()}><FileText size={14}/><span>サンプルを入力</span></button>{source && <button className="icon-button small" aria-label="原文をクリア" disabled={busy} onClick={() => setConfirm('clear')}><X size={15}/></button>}</div></div>
-            <div className="editor-body"><textarea id="source-text" ref={sourceRef} aria-label="文字起こしの原文" placeholder={'文字起こしをここに貼り付けてください\n\nインタビュー、講評、先生からのフィードバック、\n会議の記録など。'} value={source} readOnly={busy} spellCheck={false} aria-invalid={tooLong} aria-describedby={tooLong ? 'input-limit-error' : undefined} onChange={event => { setSource(event.target.value); setError(''); }} onKeyDown={event => { if ((event.metaKey || event.ctrlKey) && event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); requestClean(); } }}/>{!source && <div className="input-hint" aria-hidden="true"><Clipboard size={14}/><span>そのまま貼り付けて、はじめましょう。</span></div>}</div>
+            <div className="editor-body"><textarea id="source-text" ref={sourceRef} aria-label="文字起こしの原文" placeholder={'文字起こしをここに貼り付けてください\n\nインタビューや会議、講評などの記録に。'} value={source} readOnly={busy} spellCheck={false} aria-invalid={tooLong} aria-describedby={tooLong ? 'input-limit-error' : undefined} onChange={event => { setSource(event.target.value); setSpeakerUndo(null); setError(''); }} onKeyDown={event => { if ((event.metaKey || event.ctrlKey) && event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); requestClean(); } }}/>{!source && <div className="input-hint" aria-hidden="true"><Clipboard size={14}/><span>そのまま貼り付けて、はじめましょう。</span></div>}</div>
             <div className="panel-footer"><span className={tooLong ? 'limit-error' : ''}>{formatNumber(source.length)}<span className="counter-unit">文字</span></span><span>最大 {formatNumber(MAX_CHARACTERS)} 文字</span></div>
           </div>
 
           <div id="result-panel" role="tabpanel" aria-labelledby="result-tab" className={`editor-panel result-panel ${tab !== 'result' ? 'mobile-hidden' : ''}`} aria-busy={busy}>
             <div className="panel-heading"><h2><span className="panel-number">02</span>整形後{hasResult && <span className="editable-tag"><PenLine size={11}/>編集できます</span>}</h2><button className={`text-button diff-toggle ${showDiff ? 'active' : ''}`} disabled={!hasResult || busy} aria-pressed={showDiff} onClick={() => setShowDiff(!showDiff)}><span className="diff-symbol">±</span><span>{showDiff ? '編集に戻る' : '変更箇所'}</span></button></div>
             <div className={`editor-body result-body ${busy ? 'is-processing' : ''}`}>
-              {hasResult ? showDiff ? <DiffView original={sourceSnapshot} result={result}/> : <textarea id="result-text" ref={resultRef} aria-label="整形後の文章。直接編集できます" value={result} readOnly={busy} spellCheck={false} onChange={event => setResult(event.target.value)} /> : <div className="empty-result"><div className="empty-paper" aria-hidden="true"><span className="paper-tiny-mark"/><i/><i/><i/><i/><i/></div><h3>整えた文章が、ここに。</h3><p>言葉の意味を残して、すっきりと。<br/>整えたあとも、自由に編集できます。</p><span className="empty-paper-label">READY FOR YOUR WORDS</span></div>}
+              {hasResult ? showDiff ? <DiffView original={sourceSnapshot} result={result}/> : <textarea id="result-text" ref={resultRef} aria-label="整形後の文章。直接編集できます" value={result} readOnly={busy} spellCheck={false} onChange={event => { setResult(event.target.value); setSpeakerUndo(null); }} /> : <div className="empty-result"><div className="empty-paper" aria-hidden="true"><span className="paper-tiny-mark"/><i/><i/><i/><i/><i/></div><h3>整えた文章が、ここに。</h3><p>言葉の意味を残して、すっきりと。<br/>整えたあとも、自由に編集できます。</p><span className="empty-paper-label">READY FOR YOUR WORDS</span></div>}
               {busy && <div className="processing-overlay"><LoaderCircle size={26} className="spin"/><strong>文章を整えています</strong><span>{processingEngine === 'ai' && progress.total ? `${progress.completed} / ${progress.total} パート完了` : processingEngine === 'local' ? 'このブラウザ内で処理しています' : '長文は区切って、順番に整えます'}</span></div>}
             </div>
             <div className="panel-footer"><span>{formatNumber(result.length)}<span className="counter-unit">文字</span>{dirty && <span className="edited-label">・手動編集済み</span>}</span>{showDiff ? <span className="diff-legend"><del>削除</del><ins>追加</ins></span> : hasResult ? <span className="completed-label"><Check size={13}/>{resultEngine === 'local' ? 'ローカルで整形' : 'AIで整形'}</span> : <span>整形後に直接編集できます</span>}</div>
@@ -186,6 +226,7 @@ export function TranscriptEditor() {
       <button className="primary-button settings-done" onClick={() => { setSettings(false); setError(''); }}><Check size={16}/>設定を閉じる</button></div></Modal>}
 
     {confirm && <Modal title={confirm === 'sample' ? 'サンプルを入力しますか？' : confirm === 'clear' ? '原文をクリアしますか？' : '整形結果を更新しますか？'} onClose={() => setConfirm(null)}><div className="confirm-body"><p>{confirm === 'sample' ? '入力中の原文をサンプルに置き換えます。整形後の文章は残ります。' : confirm === 'clear' ? '入力中の原文を削除します。整形後の文章は残ります。' : '手動で編集した内容を、新しい整形結果で置き換えます。必要な内容は先にコピーしてください。'}</p><div className="confirm-actions"><button className="secondary-button" onClick={() => setConfirm(null)}>キャンセル</button><button className="primary-button" onClick={() => confirm === 'sample' ? applySample() : confirm === 'clear' ? clearSource() : void clean()}>{confirm === 'sample' ? 'サンプルを入力' : confirm === 'clear' ? '原文をクリア' : '文章を整える'}</button></div></div></Modal>}
+    {speakerReplace && <SpeakerReplace source={source} result={result} onApply={applySpeakerNames} onClose={() => setSpeakerReplace(false)}/>}
     {preview && <PrintPreview text={result} onClose={() => setPreview(false)}/>}
     <div className={`toast ${notice ? 'visible' : ''}`} role="status" aria-live="polite">{notice && <><Check size={16}/><span>{notice}</span></>}</div>
   </>;

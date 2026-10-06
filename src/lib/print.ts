@@ -1,27 +1,13 @@
+import { speakerLines } from './speakers';
+
 export type TranscriptBlock = {
   speaker?: string;
   paragraphs: string[];
 };
 
-const knownSpeaker = /^(?:インタビュアー|インタビュア|インタビューアー|聞き手|話し手|参加者|回答者|質問者|先生|教授|講師|上司|学生|研究者|司会|進行役|担当者|発言者|話者|Speaker|Interviewer|Interviewee|Participant)(?:\s*[A-Za-zＡ-Ｚａ-ｚ0-9０-９一二三四五六七八九十]+)?$/i;
-const namedSpeaker = /^(?:[^\s。！？!?：:]{1,15}(?:さん|氏|先生|教授|准教授)|[A-Za-zＡ-Ｚａ-ｚ]\s*)$/;
-const notSpeaker = /^(?:注意|理由|結果|結論|目的|方法|日時|日付|時間|場所|参照|注|メモ|備考|課題|今後の課題|議題|次回|内容|予定|URL|TODO|https?|ftp)$/i;
-
-function colonSpeaker(line: string): { speaker: string; rest: string } | undefined {
-  const match = line.match(/^\s*([^：:\n]{1,30})[：:]\s*(.*)$/u);
-  if (!match) return;
-  const name = match[1].trim();
-  // A clock time, URL, sentence, or numbered item is not a speaker label.
-  if (notSpeaker.test(name) || /^[\d０-９]+$/.test(name) || /[。！？!?/]/.test(name)) return;
-  const likelyName = knownSpeaker.test(name) || namedSpeaker.test(name) || /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー・\s]{1,12}$/u.test(name) || /^[A-Za-z][A-Za-z .'-]{0,24}$/.test(name);
-  if (!likelyName) return;
-  return { speaker: name, rest: match[2] };
-}
-
 /** Parse only visible speaker labels; never invent section headings or summarize text. */
 export function parseTranscript(text: string): TranscriptBlock[] {
-  const lines = text.replace(/\r\n?/g, '\n').split('\n');
-  const explicitNames = new Set(lines.map(colonSpeaker).filter(Boolean).map((item) => item!.speaker));
+  const lines = speakerLines(text);
   const blocks: TranscriptBlock[] = [];
   let block: TranscriptBlock = { paragraphs: [] };
   let paragraph: string[] = [];
@@ -35,15 +21,13 @@ export function parseTranscript(text: string): TranscriptBlock[] {
     block = { paragraphs: [] };
   };
 
-  for (const line of lines) {
+  for (const { text: line, label } of lines) {
     const trimmed = line.trim();
     if (!trimmed) { flushParagraph(); continue; }
-    const colon = colonSpeaker(line);
-    const standalone = knownSpeaker.test(trimmed) || namedSpeaker.test(trimmed) || explicitNames.has(trimmed);
-    if (colon || standalone) {
+    if (label) {
       flushBlock();
-      block.speaker = colon?.speaker ?? trimmed;
-      if (colon?.rest) paragraph.push(colon.rest);
+      block.speaker = label.name;
+      if (label.rest) paragraph.push(label.rest);
     } else {
       paragraph.push(line);
     }
