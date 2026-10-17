@@ -20,10 +20,11 @@ export type SpeakerLine = {
 const knownSpeaker = /^(?:インタビュアー|インタビュア|インタビューアー|聞き手|話し手|参加者|回答者|質問者|先生|教授|講師|上司|学生|研究者|司会|進行役|担当者|発言者|話者|Speaker|Interviewer|Interviewee|Participant)(?:[\s_]*[A-Za-zＡ-Ｚａ-ｚ0-9０-９一二三四五六七八九十]+)?$/i;
 const namedSpeaker = /^(?:[^\s。！？!?：:]{1,15}(?:さん|氏|先生|教授|准教授)|[A-Za-zＡ-Ｚａ-ｚ]\s*)$/;
 const notSpeaker = /^(?:注意|理由|結果|結論|目的|方法|日時|日付|時間|場所|参照|注|メモ|備考|課題|今後の課題|議題|次回|内容|予定|URL|TODO|https?|ftp)$/i;
+const nameDelimiter = /[：:\r\n\u0085\u2028\u2029]/u;
 
 function isColonName(name: string): boolean {
   // Preserve the print parser's conservative boundary: no clock, URL, sentence or heading.
-  if (!name || Array.from(name).length > 30 || notSpeaker.test(name) || /^[\d０-９]+$/.test(name) || /[。！？!?/：:\r\n]/u.test(name)) return false;
+  if (!name || Array.from(name).length > 30 || notSpeaker.test(name) || /^[\d０-９]+$/.test(name) || nameDelimiter.test(name) || /[。！？!?/]/u.test(name)) return false;
   return knownSpeaker.test(name) || namedSpeaker.test(name)
     || /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー・\s]{1,12}$/u.test(name)
     || /^[A-Za-z][A-Za-z .'-]{0,24}$/.test(name);
@@ -41,7 +42,9 @@ function colonLabel(line: string, offset: number): SpeakerLabel | undefined {
 
 /** Shared recognition for print, lists and replacement. Original line endings are retained. */
 export function speakerLines(text: string): SpeakerLine[] {
-  const parts = text.split(/(\r\n|\r|\n)/u);
+  // Pasted transcripts can contain Unicode next-line, line and paragraph separators.
+  // Keep the original separators so replacement offsets never normalize the source.
+  const parts = text.split(/(\r\n|[\r\n\u0085\u2028\u2029])/u);
   const lines: SpeakerLine[] = [];
   const explicitNames = new Set<string>();
   let offset = 0;
@@ -78,7 +81,7 @@ export function listSpeakers(text: string): SpeakerCount[] {
 
 /** Null means the trimmed name can safely round-trip through the print parser. */
 export function validateSpeakerName(name: string): string | null {
-  if (/[：:\r\n]/u.test(name)) return '話者名にコロンや改行は使えません。';
+  if (nameDelimiter.test(name)) return '話者名にコロンや改行は使えません。';
   const trimmed = name.trim();
   if (!trimmed) return '話者名を入力してください。';
   if (Array.from(trimmed).length > 30) return '話者名は30文字以内で入力してください。';

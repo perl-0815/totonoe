@@ -62,6 +62,36 @@ test('speaker labels are renamed across both editors without replacing body ment
   await expect(page.getByRole('button', { name: '置換を元に戻す', exact: true })).toBeHidden();
 });
 
+test('long transcripts with mixed Unicode line breaks are renamed in full, copied and undone', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const intro = '話者1：最初です。\n話者10：次です。\n';
+  const unit = '話者1：本文に話者1と話者10が登場します。🦊\u2028話者10：次の発言です。\u2029\u0085';
+  const repetitions = Math.floor((100_000 - intro.length) / unit.length);
+  const source = intro + unit.repeat(repetitions);
+  await cleanSource(page, source);
+  const result = page.getByRole('textbox', { name: resultName });
+  const generated = await result.inputValue();
+  const renamed = (text: string) => text.replaceAll('話者1：', '田中：').replaceAll('話者10：', '佐藤：');
+
+  const dialog = await openNames(page);
+  for (const [before, after] of [['話者1', '田中'], ['話者10', '佐藤']]) {
+    const row = dialog.locator('.speaker-row').filter({ has: page.getByRole('textbox', { name: `${before} の変更後の名前`, exact: true }) });
+    await expect(row.locator('.speaker-before small')).toHaveText(`原文 ${repetitions + 1}件 · 整形後 ${repetitions + 1}件`);
+    await row.getByRole('textbox').fill(after);
+  }
+  await dialog.getByRole('button', { name: 'まとめて置換', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: sourceName })).toHaveValue(renamed(source));
+  await expect(result).toHaveValue(renamed(generated));
+  await expect(page.locator('.edited-label, .stale-note')).toHaveCount(0);
+  await page.getByRole('button', { name: 'コピー', exact: true }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(renamed(generated));
+
+  await page.getByRole('button', { name: '置換を元に戻す', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: sourceName })).toHaveValue(source);
+  await expect(result).toHaveValue(generated);
+});
+
 test('renaming generated text updates the diff baseline without creating stale or manual edits', async ({ page }) => {
   await cleanSource(page, '話者1：\nえっと、結果は面白いと思います。\n\n話者10：\n確認します。');
   await rename(page, { 話者1: '田中', 話者10: '佐藤' });

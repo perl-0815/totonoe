@@ -83,3 +83,40 @@ test('100,000-character input preserves all source speech and line endings', () 
   assert.equal(result.text, text.replaceAll('話者1：', '山田さん：'));
   assert.deepEqual(parseTranscript(result.text).map(block => block.paragraphs), parseTranscript(text).map(block => block.paragraphs));
 });
+
+for (const ending of ['\u0085', '\u2028', '\u2029']) {
+  test(`Unicode U+${ending.codePointAt(0)!.toString(16).toUpperCase()} separates speaker labels throughout a long transcript`, () => {
+    const intro = '話者1：最初の発言です。\r\n話者10：次の発言です。\n';
+    const unit = `\t話者1  : 本文に話者1と話者10が登場します。🦊${ending}　話者10\t${ending}別の発言です。${ending}`;
+    const repetitions = Math.floor((100_000 - intro.length) / unit.length);
+    const text = intro + unit.repeat(repetitions);
+    const expected = intro.replace('話者1：', '田中：').replace('話者10：', '佐藤：')
+      + `\t田中  : 本文に話者1と話者10が登場します。🦊${ending}　佐藤：\t${ending}別の発言です。${ending}`.repeat(repetitions);
+
+    assert.deepEqual(listSpeakers(text), [{ name: '話者1', count: repetitions + 1 }, { name: '話者10', count: repetitions + 1 }]);
+    assert.equal(speakerLines(text).map(line => line.text + line.ending).join(''), text);
+    assert.deepEqual(replaceSpeakers(text, new Map([['話者1', '田中'], ['話者10', '佐藤']])), { text: expected, count: (repetitions + 1) * 2 });
+    assert.deepEqual(parseTranscript(expected).map(block => block.speaker), Array.from({ length: repetitions + 1 }, () => ['田中', '佐藤']).flat());
+    assert.deepEqual(parseTranscript(expected).map(block => block.paragraphs), parseTranscript(text).map(block => block.paragraphs));
+  });
+}
+
+test('mixed Unicode and conventional line endings keep exact offsets and support repeated renames', () => {
+  const text = '話者1：最初です。\r\n話者2：次です。\u2028話者1\u2029本文に話者1と話者2が登場します。🦊\u0085話者2: 続きです。\r話者1：最後です。\n';
+  const result = replaceSpeakers(text, new Map([['話者1', '田中'], ['話者2', '佐藤']]));
+  assert.equal(result.count, 5);
+  assert.equal(result.text, '田中：最初です。\r\n佐藤：次です。\u2028田中：\u2029本文に話者1と話者2が登場します。🦊\u0085佐藤: 続きです。\r田中：最後です。\n');
+  assert.deepEqual(listSpeakers(result.text), [{ name: '田中', count: 3 }, { name: '佐藤', count: 2 }]);
+  const swapped = replaceSpeakers(result.text, new Map([['田中', '佐藤'], ['佐藤', '田中']]));
+  assert.equal(swapped.count, 5);
+  assert.equal(swapped.text, '佐藤：最初です。\r\n田中：次です。\u2028佐藤：\u2029本文に話者1と話者2が登場します。🦊\u0085田中: 続きです。\r佐藤：最後です。\n');
+});
+
+test('Unicode line breaks in replacement names are rejected before applying any change', () => {
+  for (const ending of ['\u0085', '\u2028', '\u2029']) {
+    for (const name of [`${ending}山田`, `山${ending}田`, `山田${ending}`]) {
+      assert.equal(validateSpeakerName(name), '話者名にコロンや改行は使えません。');
+      assert.throws(() => replaceSpeakers('話者1：最初です。\n話者2：次です。', new Map([['話者1', '田中'], ['話者2', name]])), /改行/);
+    }
+  }
+});
